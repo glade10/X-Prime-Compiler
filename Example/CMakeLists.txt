@@ -1,0 +1,18 @@
+# CMakeList.txt : CMake project for X', include source and define
+# project specific logic here.
+#
+
+# Add source to this project's executable.
+add_executable (XPrimeExample "src/main.cpp")
+if (CMAKE_VERSION VERSION_GREATER 3.12)
+  set_property(TARGET XPrimeExample PROPERTY CXX_STANDARD 20)
+endif()
+# TODO: Add tests and install targets if needed.
+#add_library(XPrimeAPI SHARED IMPORTED)
+
+#set_target_properties(XPrimeAPI PROPERTIES
+#	IMPORTED_IMPLIB "${CMAKE_CURRENT_SOURCE_DIR}/../out/build/arm64-debug/X'/XPrimeAPI.lib"
+#	IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/../out/build/arm64-debug/X'/XPrimeAPI.dll"
+#)
+
+target_link_libraries(XPrimeExample PRIVATE XPrimeAPI)

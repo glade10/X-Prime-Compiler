@@ -2,6 +2,9 @@
 
 #include "src/xpc.h"
 
+<<<<<<< HEAD
+#include "src/Exports.h"
+=======
 #ifdef _WIN32
 
 #ifdef X_EXPORT
@@ -13,3 +16,4 @@
 #else 
 #define XAPI __attribute__((visibility("default")))
 #endif
+>>>>>>> origin/main
