@@ -1,0 +1,102 @@
+{
+	"configurations" : 
+	[
+		{
+			"abstractTargets" : [],
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"childIndexes" : 
+					[
+						1,
+						2
+					],
+					"jsonFile" : "directory-.-Debug-f040eec181a89de70dbe.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.10"
+					},
+					"projectIndex" : 0,
+					"source" : "."
+				},
+				{
+					"build" : "X'",
+					"jsonFile" : "directory-X'-Debug-26ad71a19fa74655bf78.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.10"
+					},
+					"parentIndex" : 0,
+					"projectIndex" : 0,
+					"source" : "X'",
+					"targetIndexes" : 
+					[
+						0
+					]
+				},
+				{
+					"build" : "Example",
+					"jsonFile" : "directory-Example-Debug-96a072a880727729a759.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.10"
+					},
+					"parentIndex" : 0,
+					"projectIndex" : 0,
+					"source" : "Example",
+					"targetIndexes" : 
+					[
+						1
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0,
+						1,
+						2
+					],
+					"name" : "X'",
+					"targetIndexes" : 
+					[
+						0,
+						1
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 1,
+					"id" : "XPrimeAPI::@06340a08234faa90ccfd",
+					"jsonFile" : "target-XPrimeAPI-Debug-54b0e8a6713cb704863c.json",
+					"name" : "XPrimeAPI",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 2,
+					"id" : "XPrimeExample::@358d8db68dd7622887b4",
+					"jsonFile" : "target-XPrimeExample-Debug-78ee141812e2815675ac.json",
+					"name" : "XPrimeExample",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "C:/Users/CJ/Projects/X'/out/build/arm64-debug",
+		"source" : "C:/Users/CJ/Projects/X'"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 10
+	}
+}

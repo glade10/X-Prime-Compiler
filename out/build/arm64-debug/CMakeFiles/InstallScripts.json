@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Users/CJ/Projects/X'/out/build/arm64-debug/cmake_install.cmake",
+		"C:/Users/CJ/Projects/X'/out/build/arm64-debug/X'/cmake_install.cmake",
+		"C:/Users/CJ/Projects/X'/out/build/arm64-debug/Example/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

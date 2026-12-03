@@ -16,3 +16,9 @@ endif()
 #)
 
 target_link_libraries(XPrimeExample PRIVATE XPrimeAPI)
+
+add_custom_command(TARGET XPrimeExample POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:XPrimeAPI>"
+        "$<TARGET_FILE_DIR:XPrimeExample>"
+)

@@ -1,6 +1,25 @@
 #include "X'.h"
+#include <fstream>
+#include <sstream>
+#include <iostream>
 
 int main() {
-	XPC::Welcome();
+	std::fstream file("C:/Users/CJ/Projects/X'/Example/compile/eg.xpm");
+
+	if (!file.is_open()) {
+		std::cerr << "Couldn't open file.\n";
+		return 1;
+	}
+
+	std::ostringstream buf;
+	buf << file.rdbuf();
+
+	std::string content = buf.str();
+	XPC::Lexer l;
+	std::vector<XPC::Token> tok;
+	tok = l.Lex(content);
+	for (auto& i : tok) {
+		std::cout << i << '\n';
+	}
 	return 0;
 }

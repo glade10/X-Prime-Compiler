@@ -1,0 +1,8 @@
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/CMakeFiles/edit_cache.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/CMakeFiles/rebuild_cache.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/X'/CMakeFiles/XPrimeAPI.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/X'/CMakeFiles/edit_cache.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/X'/CMakeFiles/rebuild_cache.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/Example/CMakeFiles/XPrimeExample.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/Example/CMakeFiles/edit_cache.dir
+C:/Users/CJ/Projects/X'/out/build/arm64-debug/Example/CMakeFiles/rebuild_cache.dir
