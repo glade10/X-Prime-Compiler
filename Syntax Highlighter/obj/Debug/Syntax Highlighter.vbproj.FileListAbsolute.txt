@@ -1,4 +1,0 @@
-C:\Users\CJ\Projects\X'\Syntax Highlighter\obj\Debug\Syntax Highlighter.vbproj.AssemblyReference.cache
-C:\Users\CJ\Projects\X'\Syntax Highlighter\obj\Debug\_EmptyResource.resources
-C:\Users\CJ\Projects\X'\Syntax Highlighter\obj\Debug\Syntax Highlighter.vbproj.GenerateResource.cache
-C:\Users\CJ\Projects\X'\Syntax Highlighter\obj\Debug\Syntax Highlighter.vbproj.CoreCompileInputs.cache

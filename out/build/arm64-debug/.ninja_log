@@ -1,8 +1,0 @@
-# ninja log v7
-10	77	8178796019894908	X'/CMakeFiles/XPrimeAPI.dir/src/xpc.cpp.obj	94dca5183784d8b5
-26	703	8178796020109538	Example/CMakeFiles/XPrimeExample.dir/src/main.cpp.obj	89b958b2fafaa878
-21	756	8178796020062477	X'/CMakeFiles/XPrimeAPI.dir/src/lexer/lexer.cpp.obj	89f5ea9cc4d40a5b
-757	933	8178796028677132	X'/XPrimeAPI.dll	b61de397eb47a140
-757	933	8178796028677132	X'/XPrimeAPI.lib	b61de397eb47a140
-934	1121	8178796029194302	Example/XPrimeExample.exe	4b5f5dcb7e4bd225
-8	40	8178796019243380	clean	4657a475079c8ec1
