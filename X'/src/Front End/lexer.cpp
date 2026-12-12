@@ -116,7 +116,7 @@ namespace XPC {
 		int col = 0;
 		const int inps = input.size();
 		std::sort(Keywords.begin(), Keywords.end(),
-			[](std::string& a, std::string& b) {
+			[](std::string_view a, std::string_view b) {
 				return a.size() > b.size();
 			}
 		);
@@ -152,11 +152,13 @@ namespace XPC {
 			if (std::isblank(c)) {
 				col++;
 				pos++;
+				continue;
 			}
 			if (c == '\n') {
 				pos++;
 				col = 0;
 				line++;
+				continue;
 			}
 
 			//Word check
@@ -185,6 +187,7 @@ namespace XPC {
 				else {
 					Tokens.push_back(Token(Identifier, txt));
 				}
+				continue;
 			}
 
 			//Number Check
@@ -202,52 +205,69 @@ namespace XPC {
 					}
 				}
 				Tokens.push_back(Token(Literal, txt));
+				continue;
 			}
 
 			//Operator check
-			for (auto& op : Operators) {
-				if (pos >= inps) {
+			{
+				bool shouldContinue = false;
+				for (auto& op : Operators) {
+					if (pos >= inps) {
+						continue;
+					}
+					if (input.compare(pos, op.size(), op) == 0) {
+						Tokens.push_back(Token(Operator, op));
+						pos += op.size();
+						col += op.size();
+						shouldContinue = true;
+						break;
+					}
 					continue;
 				}
-				if (input.compare(pos, op.size(), op) == 0) {
-					Tokens.push_back(Token(Operator, op));
-					pos += op.size();
-					col += op.size();
-					break;
-				}
+				if (shouldContinue) continue;
 			}
 
 			//Delimeter check
-			for (auto& del : Delimiters) {
-				if (pos >= inps) {
+			{
+				bool shouldContinue = false;
+				for (auto& del : Delimiters) {
+					if (pos >= inps) {
+						continue;
+					}
+					if (input.compare(pos, del.size(), del) == 0) {
+						Tokens.push_back(Token(Delimiter, del));
+						pos += del.size();
+						col += del.size();
+						shouldContinue = true;
+						break;
+					}
 					continue;
 				}
-				if (input.compare(pos, del.size(), del) == 0) {
-					Tokens.push_back(Token(Delimiter, del));
-					pos += del.size();
-					col += del.size();
-					break;
-				}
+				if (shouldContinue) continue;
 			}
-
 			//Directive check
-			for (auto& dir : Directives) {
-				if (pos >= inps) {
-					continue;
+			{
+				bool succeed = false;
+				for (auto& dir : Directives) {
+					if (pos >= inps) {
+						continue;
+					}
+					if (input.compare(pos, dir.size(), dir) == 0) {
+						Tokens.push_back(Token(Directive, dir));
+						pos += dir.size();
+						col += dir.size();
+						succeed = true;
+						break;
+					}
 				}
-				if (input.compare(pos, dir.size(), dir) == 0) {
-					Tokens.push_back(Token(Directive, dir));
-					pos += dir.size();
-					col += dir.size();
-					break;
-				}
+				if (succeed) continue;
 			}
-
 			//Semi check
 			if (c == ';') {
 				Tokens.push_back(Token(Semi, ";"));
 				pos++;
 				col++;
+				continue;
 			}
 			//Char check
 			if (c == '\'') {
@@ -264,6 +284,7 @@ namespace XPC {
 					std::cerr << "Char longer than 1 character, or char unterminated. At " << line << ':' << col << ".\n";
 					std::abort();
 				}
+				continue;
 			}
 			//String check
 			if (c == '\"') {
@@ -275,7 +296,7 @@ namespace XPC {
 					col++;
 					if (pos >= inps) {
 						std::cerr << "Unterminated string at " << line << ':' << icol << '\n';
-						std::abort();
+						break;
 					}
 					c = input[pos];
 					str += c;
@@ -285,7 +306,7 @@ namespace XPC {
 						col++;
 						if (pos >= inps) {
 							std::cerr << "Can't escape EOF.";
-							std::abort();
+							break;
 						}
 						c = input[pos];
 						str += c;
@@ -298,7 +319,11 @@ namespace XPC {
 						break;
 					}
 				}
+				continue;
 			}
+			std::cout << "Unidentified Character: " << c << '\n';
+			pos++;
+			col++;
 		}
 		return Tokens;
 	}

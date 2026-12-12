@@ -3,7 +3,7 @@
 #
 
 # Add source to this project's executable.
-add_library (XPrimeAPI SHARED "src/xpc.cpp" "src/xpc.h"   "src/lexer/lexer.h" "src/lexer/lexer.cpp")
+add_library (XPrimeAPI SHARED "src/xpc.cpp" "src/xpc.h"   "src/Front End/lexer.h" "src/Front End/lexer.cpp" "src/Front End/parser.h")
 target_include_directories (XPrimeAPI PUBLIC 
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
