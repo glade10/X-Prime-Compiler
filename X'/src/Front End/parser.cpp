@@ -66,23 +66,29 @@ namespace XPC {
 			}
 			if (opTok.val == "(") {
 				next();
-				FunctionCallNode fc(std::move(lhs));
+				std::vector<Node> args;
 				while (true) {
 					Node arg = ParseExpression(0);
 					if (!arg) return nullptr;
 					Token curr = peek(0);
-					fc.appendNode(std::move(arg));
+					args.push_back(std::move(arg));
 					if (curr.val == ")") {
-						return std::make_unique<FunctionCallNode>(std::move(fc));
+						break;
 					}
-					else if (curr.val == ",") {
-						continue;
-					}
-					else {
+					if (curr.val != ",") {
 						std::cout << "Unexpected token " << curr.val << "at " << curr.line << ':' << curr.col << '\n';
 						return nullptr;
 					}
+					next();
 				}
+				Token curr = peek(0);
+				if (curr.val != ")") {
+					std::cout << "Expected ')'; got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
+					return nullptr;
+				}
+				next();
+				lhs = std::make_unique<FunctionCallNode>(std::move(lhs), std::move(args));
+				continue;
 			}
 
 			if (opTok.type != Operator) {
@@ -96,6 +102,7 @@ namespace XPC {
 			if (prec.first < minbp) {
 				break;
 			}
+			next();
 			Node rhs = ParseExpression(prec.second);
 			if (!rhs) return nullptr;
 			lhs = std::make_unique<BinaryOppNode>(opTok.val, std::move(lhs), std::move(rhs));
