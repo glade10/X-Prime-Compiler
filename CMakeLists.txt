@@ -16,3 +16,4 @@ project ("X'")
 # Include sub-projects.
 add_subdirectory ("X'")
 add_subdirectory ("Example")
+add_subdirectory ("XPC")

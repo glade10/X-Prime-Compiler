@@ -147,7 +147,16 @@ namespace XPC {
 				break;
 			}
 			unsigned char c = input[pos];
-
+			//Comment Check
+			if (c == '#') {
+				while (code[pos++] != '\n') col++;
+				continue;
+			}
+			if (code[pos] == '/' && code[pos+1] == '*') {
+				pos += 2;
+				while (!(code[pos++] == '*' && code[pos++] == '/')) col++;
+				continue;
+			}
 			//Blank Check
 			if (std::isblank(c)) {
 				col++;
@@ -176,24 +185,34 @@ namespace XPC {
 					}
 				}
 				if (std::find(Keywords.begin(), Keywords.end(), txt) != Keywords.end()) {
-					Tokens.push_back(Token(Keyword, txt));
+					Tokens.push_back(Token(Keyword, txt, line, col));
 				}
 				else if (std::find(ControlKeywords.begin(), ControlKeywords.end(), txt) != ControlKeywords.end()) {
-					Tokens.push_back(Token(Control, txt));
+					Tokens.push_back(Token(Control, txt, line, col));
 				}
 				else if (std::find(Literals.begin(), Literals.end(), txt) != Literals.end()) {
-					Tokens.push_back(Token(Literal, txt));
+					Tokens.push_back(Token(Primitive, txt, line, col));
 				}
 				else {
-					Tokens.push_back(Token(Identifier, txt));
+					Tokens.push_back(Token(Identifier, txt, line, col));
 				}
 				continue;
 			}
 
 			//Number Check
-			if (std::isdigit(c)) {
+			if (std::isdigit(c) || (c == '.' && std::isdigit(code[pos+1]))) {
 				std::string txt = "";
+				bool dpDetected = false;
 				while (std::isdigit(c)) {
+					if (c == '.') {
+						if (dpDetected) {
+							std::cerr << "Unexpected '.' at " << line << ':' << col << '\n';
+							break;
+						}
+						else {
+							dpDetected = true;
+						}
+					}
 					txt += c;
 					pos++;
 					col++;
@@ -204,7 +223,7 @@ namespace XPC {
 						break;
 					}
 				}
-				Tokens.push_back(Token(Literal, txt));
+				Tokens.push_back(Token(Number, txt, line, col));
 				continue;
 			}
 
@@ -216,7 +235,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, op.size(), op) == 0) {
-						Tokens.push_back(Token(Operator, op));
+						Tokens.push_back(Token(Operator, op, line, col));
 						pos += op.size();
 						col += op.size();
 						shouldContinue = true;
@@ -235,7 +254,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, del.size(), del) == 0) {
-						Tokens.push_back(Token(Delimiter, del));
+						Tokens.push_back(Token(Delimiter, del, line, col));
 						pos += del.size();
 						col += del.size();
 						shouldContinue = true;
@@ -253,7 +272,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, dir.size(), dir) == 0) {
-						Tokens.push_back(Token(Directive, dir));
+						Tokens.push_back(Token(Directive, dir, line, col));
 						pos += dir.size();
 						col += dir.size();
 						succeed = true;
@@ -264,7 +283,7 @@ namespace XPC {
 			}
 			//Semi check
 			if (c == ';') {
-				Tokens.push_back(Token(Semi, ";"));
+				Tokens.push_back(Token(Semi, ";", line, col));
 				pos++;
 				col++;
 				continue;
@@ -276,13 +295,12 @@ namespace XPC {
 					off += 1;
 				}
 				if (pos + off < inps && input[pos+off] == '\'') {
-					Tokens.push_back(Token(Literal, input.substr(pos, off + 1)));
+					Tokens.push_back(Token(Char, input.substr(pos, off + 1), line, col));
 					pos += off + 1;
 					col += off + 1;
 				}
 				else {
-					std::cerr << "Char longer than 1 character, or char unterminated. At " << line << ':' << col << ".\n";
-					std::abort();
+					std::cerr << "Char longer than 1 character, or unterminated. At " << line << ':' << col << ".\n";
 				}
 				continue;
 			}
@@ -313,7 +331,7 @@ namespace XPC {
 						continue;
 					}
 					if (c == '\"') {
-						Tokens.push_back(Token(Literal, str));
+						Tokens.push_back(Token(String, str, line, col));
 						pos++;
 						col++;
 						break;

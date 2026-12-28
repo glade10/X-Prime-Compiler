@@ -8,14 +8,18 @@
 
 namespace XPC {
 	enum TokT {
+		Null,
 		Directive,
 		Keyword,
 		Control,
 		Identifier,
-		Literal,
 		Delimiter,
 		Operator,
 		Semi,
+		String,
+		Char,
+		Number,
+		Primitive,
 		EndOfFile
 	};
 	class XAPI Token {
@@ -24,20 +28,22 @@ namespace XPC {
 		int line;
 		int col;
 		std::string val;
-		Token(TokT t, std::string v) : type(t), val(v) {};
+		Token(TokT t = Null, std::string v = "", int line = 0, int col = 0) : type(t), val(v), line(line), col(col) {};
 		friend std::ostream& operator<<(std::ostream& os, const Token& self) {
 			std::map<TokT, std::string> m = {
 				{ TokT::Directive,  "Directive"  },
 				{ TokT::Keyword,    "Keyword"    },
 				{ TokT::Control,    "Control Keyword" },
 				{ TokT::Identifier, "Identifier" },
-				{ TokT::Literal,    "Literal"    },
+				{ TokT::Number,     "Number"    },
+				{ TokT::Char,       "Character" },
+				{ TokT::String,     "String" },
 				{ TokT::Delimiter,  "Delimiter"  },
 				{ TokT::Operator,   "Operator"   },
-				{TokT::Semi,        "Semicolon"  },
+				{ TokT::Semi,       "Semicolon"  },
 				{ TokT::EndOfFile,  "EOF"        }
 			};
-			os << "( ` " << self.val << " `, " << m.at(self.type) << " )";
+			os << "(  " << self.val << " , " << m.at(self.type) << " )";
 			return os;
 		}
 	};

@@ -2,7 +2,6 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
-
 int main() {
 	std::fstream file("C:/Users/CJ/Projects/X'/Example/compile/eg.xpm");
 
@@ -18,8 +17,8 @@ int main() {
 	XPC::Lexer l;
 	std::vector<XPC::Token> tok;
 	tok = l.Lex(content);
-	for (auto& i : tok) {
-		std::cout << i << '\n';
-	}
+	XPC::Parser p(l);
+	XPC::Node e = p.ParseExpression();
+	e->print();
 	return 0;
 }
