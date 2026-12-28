@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
 	}
 	if (printAST) {
 		XPC::Parser pr(lx);
-		XPC::Node ast = pr.ParseExpression();
+		XPC::Node ast = pr.ParseDeclaration();
 		if (!ast) return 0;
 		ast->print();
 	}

@@ -18,7 +18,7 @@ int main() {
 	std::vector<XPC::Token> tok;
 	tok = l.Lex(content);
 	XPC::Parser p(l);
-	XPC::Node e = p.ParseExpression();
+	XPC::Node e = p.ParseDeclaration();
 	if (!e) return 0;
 	e->print();
 	return 0;

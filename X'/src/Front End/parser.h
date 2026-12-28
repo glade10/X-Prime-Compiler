@@ -8,6 +8,7 @@
 #include <vector>
 #include <sstream>
 #include <iostream>
+#include <algorithm>
 #define INTINF std::numeric_limits<int>::max()
 namespace XPC {
 	class ASTNode;
@@ -129,6 +130,18 @@ namespace XPC {
 			args.push_back(std::move(node));
 		}
 	};
+	class DeclarationNode : public ASTNode {
+	public:
+		std::string type;
+		std::string name;
+		Node val;
+		DeclarationNode(std::string t, std::string n, Node v) : type(t), name(n), val(std::move(v)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Declaration Node: " << type << ' ' << name << '\n';
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (val) val->print(os, chP, true);
+		}
+	};
 	class ProgramRootNode : public ASTNode {
 	public:
 		std::vector<Node> children;
@@ -149,6 +162,7 @@ namespace XPC {
 		explicit Parser(Lexer L) : stream(std::move(L)) {}
 		Node ParseNud();
 		Node ParseExpression(int minbp = 0);
+		Node ParseDeclaration();
 	private:
 		int streamPtr = 0;
 		ProgramRootNode Root;
@@ -183,6 +197,7 @@ namespace XPC {
 
 			{ ".",{ 80, 81 } },
 		};
+		std::vector<std::string> typeTable;
 		inline bool isWord(Token t);
 		inline bool isOpp(Token t);
 		inline bool isPrefix(Token op);
@@ -196,7 +211,13 @@ namespace XPC {
 				return { 0,0 };
 			}
 		}
-		Token next() { return stream.Tokens[streamPtr++]; }
-		Token peek(int s = 1) { return stream.Tokens[streamPtr + s]; }
+		Token next() {
+			if (streamPtr >= stream.Tokens.size()) return Token(EndOfFile);
+			return stream.Tokens[streamPtr++];
+		}
+		Token peek(int s = 1) {
+			if (streamPtr + s >= stream.Tokens.size()) return Token(EndOfFile);
+			return stream.Tokens[streamPtr + s];
+		}
 	};
 }

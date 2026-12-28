@@ -1,5 +1,9 @@
 #include "parser.h"
 namespace XPC {
+	template <typename T, typename U>
+	inline bool contains(const std::vector<T>& v, const U& val) {
+		return std::find(v.begin(), v.end(), val) != v.end();
+	}
 	inline bool Parser::isOpp(Token T) {
 		return T.type == Operator;
 	}
@@ -108,5 +112,37 @@ namespace XPC {
 			lhs = std::make_unique<BinaryOppNode>(opTok.val, std::move(lhs), std::move(rhs));
 		}
 		return lhs;
+	}
+	Node Parser::ParseDeclaration() {
+		Token curr = peek(0);
+		if (curr.type == Identifier && !contains(typeTable, curr.val)) {
+			std::cout << "Identifier '" << curr.val << "' is not a type. " << curr.line << ':' << curr.col << '\n';
+			return nullptr;
+		}
+		if (curr.type != Keyword && curr.type != Identifier) {
+			std::cout << "Unexpected token" << curr.val << " at " << curr.line << ':' << curr.col << '\n';
+			return nullptr;
+		}
+		std::string type = curr.val;
+		next();
+		std::string name = next().val;
+		if (peek(0).val == "=") {
+			next();
+		}
+		else {
+			std::cout << "Expected '='. " << curr.line << ':' << curr.col << '\n';
+			return nullptr;
+		}
+		Node val = ParseExpression();
+		curr = peek(0);
+		if (curr.type != Semi) {
+			if (curr.type == EndOfFile) {
+				std::cout << "Unexpected end of file\n";
+			} else{
+				std::cout << "Unexpected token" << curr.val << " at " << curr.line << ':' << curr.col << '\n';
+			}
+			return nullptr;
+		}
+		return std::make_unique<DeclarationNode>(type, name, std::move(val));
 	}
 }
