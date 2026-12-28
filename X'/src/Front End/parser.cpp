@@ -51,9 +51,44 @@ namespace XPC {
 		if (!lhs) return nullptr;
 		while (true) {
 			Token opTok = peek(0);
+
+			if (opTok.val == "[") {
+				next();
+				Node idx = ParseExpression(0);
+				if (!idx) return nullptr;
+				Token curr = peek(0);
+				if (curr.val != "]") {
+					std::cout << "Unexpected token " << curr.val << "at " << curr.line << ':' << curr.col << '\n';
+					return nullptr;
+				}
+				IndexNode acc(std::move(lhs), std::move(idx));
+				return std::make_unique<IndexNode>(std::move(acc));
+			}
+			if (opTok.val == "(") {
+				next();
+				FunctionCallNode fc(std::move(lhs));
+				while (true) {
+					Node arg = ParseExpression(0);
+					if (!arg) return nullptr;
+					Token curr = peek(0);
+					fc.appendNode(std::move(arg));
+					if (curr.val == ")") {
+						return std::make_unique<FunctionCallNode>(std::move(fc));
+					}
+					else if (curr.val == ",") {
+						continue;
+					}
+					else {
+						std::cout << "Unexpected token " << curr.val << "at " << curr.line << ':' << curr.col << '\n';
+						return nullptr;
+					}
+				}
+			}
+
 			if (opTok.type != Operator) {
 				if (isWord(opTok)) {
 					std::cout << "Unexpected word " << opTok.val << " at " << opTok.line << ':' << opTok.col << '\n';
+					return nullptr;
 				}
 				break;
 			}
@@ -61,7 +96,6 @@ namespace XPC {
 			if (prec.first < minbp) {
 				break;
 			}
-			next();
 			Node rhs = ParseExpression(prec.second);
 			if (!rhs) return nullptr;
 			lhs = std::make_unique<BinaryOppNode>(opTok.val, std::move(lhs), std::move(rhs));

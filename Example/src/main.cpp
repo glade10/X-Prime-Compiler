@@ -19,6 +19,7 @@ int main() {
 	tok = l.Lex(content);
 	XPC::Parser p(l);
 	XPC::Node e = p.ParseExpression();
+	if (!e) return 0;
 	e->print();
 	return 0;
 }

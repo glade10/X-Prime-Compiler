@@ -102,10 +102,31 @@ namespace XPC {
 		requires std::derived_from<Src, ASTNode> && std::derived_from<Idx, ASTNode>
 		IndexNode(Src src, Idx idx) : source(std::make_unique<Src>(src)), index(std::make_unique<Idx>(idx)) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << "Index Node";
+			os << prf << (isLast ? "└──" : "├──") << "Index Node\n";
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (source) index->print(os, chP, false);
-			if (source) index->print(os, chP, true);
+			if (source) source->print(os, chP, false);
+			if (index) index->print(os, chP, true);
+		}
+	};
+	class FunctionCallNode : public ASTNode {
+	public:
+		Node funcName;
+		std::vector<Node> args;
+		FunctionCallNode(Node func) : funcName(std::move(func)) {};
+		FunctionCallNode(Node func, std::vector<Node> argsi) : funcName(std::move(func)), args(std::move(argsi)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Function Call Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (funcName) funcName->print(os, chP, false);
+			for (size_t i = 0; i < args.size(); i++) {
+				if (args[i]) {
+					bool islst = i + 1 == args.size();
+					if (args[i]) args[i]->print(os, chP, islst);
+				}
+			}
+		}
+		void appendNode(Node node) {
+			args.push_back(std::move(node));
 		}
 	};
 	class ProgramRootNode : public ASTNode {
