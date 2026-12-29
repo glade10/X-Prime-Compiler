@@ -20,6 +20,7 @@ namespace XPC {
 		Char,
 		Number,
 		Primitive,
+		Modifier,
 		EndOfFile
 	};
 	class XAPI Token {
@@ -41,6 +42,7 @@ namespace XPC {
 				{ TokT::Delimiter,  "Delimiter"  },
 				{ TokT::Operator,   "Operator"   },
 				{ TokT::Semi,       "Semicolon"  },
+				{ TokT::Modifier,   "Modifier" },
 				{ TokT::EndOfFile,  "EOF"        }
 			};
 			os << "(  " << self.val << " , " << m.at(self.type) << " )";

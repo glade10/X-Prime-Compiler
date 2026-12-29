@@ -27,8 +27,6 @@ namespace XPC {
 			"enum",
 			"struct",
 			"func",
-			"static",
-			"const",
 			"from",
 			"as"
 		};
@@ -75,7 +73,8 @@ namespace XPC {
 			"\\=",
 			"&&=",
 			"||=",
-			":="
+			":=",
+			"..."
 		};
 		std::vector<std::string> Directives = {
 			"@import",
@@ -111,6 +110,11 @@ namespace XPC {
 			"false",
 			"null"
 		};
+		std::vector Modifiers = {
+			"static",
+			"inline",
+			"const"
+		};
 		int pos = 0;
 		int line = 0;
 		int col = 0;
@@ -136,6 +140,11 @@ namespace XPC {
 			}
 		);
 		std::sort(Literals.begin(), Literals.end(),
+			[](std::string a, std::string b) {
+				return a.size() > b.size();
+			}
+		);
+		std::sort(Modifiers.begin(), Modifiers.end(),
 			[](std::string a, std::string b) {
 				return a.size() > b.size();
 			}
@@ -185,16 +194,19 @@ namespace XPC {
 					}
 				}
 				if (std::find(Keywords.begin(), Keywords.end(), txt) != Keywords.end()) {
-					Tokens.push_back(Token(Keyword, txt, line, col));
+					Tokens.push_back(Token(Keyword, txt, line+1, col+1));
 				}
 				else if (std::find(ControlKeywords.begin(), ControlKeywords.end(), txt) != ControlKeywords.end()) {
-					Tokens.push_back(Token(Control, txt, line, col));
+					Tokens.push_back(Token(Control, txt, line+1, col+1));
 				}
 				else if (std::find(Literals.begin(), Literals.end(), txt) != Literals.end()) {
-					Tokens.push_back(Token(Primitive, txt, line, col));
+					Tokens.push_back(Token(Primitive, txt, line+1, col+1));
+				}
+				else if (std::find(Modifiers.begin(), Modifiers.end(), txt) != Modifiers.end()) {
+					Tokens.push_back(Token(Modifier, txt, line+1, col+1));
 				}
 				else {
-					Tokens.push_back(Token(Identifier, txt, line, col));
+					Tokens.push_back(Token(Identifier, txt, line+1, col+1));
 				}
 				continue;
 			}
@@ -223,7 +235,7 @@ namespace XPC {
 						break;
 					}
 				}
-				Tokens.push_back(Token(Number, txt, line, col));
+				Tokens.push_back(Token(Number, txt, line+1, col+1));
 				continue;
 			}
 
@@ -235,7 +247,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, op.size(), op) == 0) {
-						Tokens.push_back(Token(Operator, op, line, col));
+						Tokens.push_back(Token(Operator, op, line+1, col+1));
 						pos += op.size();
 						col += op.size();
 						shouldContinue = true;
@@ -254,7 +266,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, del.size(), del) == 0) {
-						Tokens.push_back(Token(Delimiter, del, line, col));
+						Tokens.push_back(Token(Delimiter, del, line+1, col+1));
 						pos += del.size();
 						col += del.size();
 						shouldContinue = true;
@@ -272,7 +284,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, dir.size(), dir) == 0) {
-						Tokens.push_back(Token(Directive, dir, line, col));
+						Tokens.push_back(Token(Directive, dir, line+1, col+1));
 						pos += dir.size();
 						col += dir.size();
 						succeed = true;
@@ -283,7 +295,7 @@ namespace XPC {
 			}
 			//Semi check
 			if (c == ';') {
-				Tokens.push_back(Token(Semi, ";", line, col));
+				Tokens.push_back(Token(Semi, ";", line+1, col+1));
 				pos++;
 				col++;
 				continue;
@@ -295,7 +307,7 @@ namespace XPC {
 					off += 1;
 				}
 				if (pos + off < inps && input[pos+off] == '\'') {
-					Tokens.push_back(Token(Char, input.substr(pos, off + 1), line, col));
+					Tokens.push_back(Token(Char, input.substr(pos, off + 1), line+1, col+1));
 					pos += off + 1;
 					col += off + 1;
 				}
@@ -331,7 +343,7 @@ namespace XPC {
 						continue;
 					}
 					if (c == '\"') {
-						Tokens.push_back(Token(String, str, line, col));
+						Tokens.push_back(Token(String, str, line+1, col+1));
 						pos++;
 						col++;
 						break;

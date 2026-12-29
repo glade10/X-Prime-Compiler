@@ -41,6 +41,27 @@ namespace XPC {
 			return os;
 		}
 	};
+	class ScopeNode : public ASTNode {
+	public:
+		std::vector<Node> children;
+		template <typename T>
+			requires std::derived_from<T, ASTNode>
+		void appendNode(T node) {
+			Node ptr = std::make_unique<T>(std::move(node));
+			children.push_back(std::move(ptr));
+		}
+		void appendNode(Node node) {
+			children.push_back(std::move(node));
+		}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Scope Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			for (size_t i = 0; i < children.size(); i++) {
+				const auto& child = children[i];
+				if (child) child->print(os, chP, i + 1 == children.size());
+			}
+		}
+	};
 	class LeafNode : public ASTNode {
 	public:
 		std::string value;
@@ -118,7 +139,7 @@ namespace XPC {
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
 			os << prf << (isLast ? "└──" : "├──") << "Function Call Node\n";
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (funcName) funcName->print(os, chP, false);
+			if (funcName) funcName->print(os, chP, args.size() == 0);
 			for (size_t i = 0; i < args.size(); i++) {
 				if (args[i]) {
 					bool islst = i + 1 == args.size();
@@ -134,25 +155,154 @@ namespace XPC {
 	public:
 		std::string type;
 		std::string name;
+		std::vector<std::string> modifiers;
+		bool vardic;
 		Node val;
-		DeclarationNode(std::string t, std::string n, Node v) : type(t), name(n), val(std::move(v)) {}
+		DeclarationNode(std::string t, std::string n, Node v, std::vector<std::string> modf = {}, bool vd = false) : type(t), name(n), val(std::move(v)), modifiers(modf), vardic(vd) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << "Declaration Node: " << type << ' ' << name << '\n';
+			os << prf << (isLast ? "└──" : "├──") << (vardic ? "Variadic " : "") << "Declaration Node: " << type << ' ' << name << '\n';
 			std::string chP = prf + (isLast ? "\t" : "│\t");
 			if (val) val->print(os, chP, true);
 		}
 	};
-	class ProgramRootNode : public ASTNode {
+	class IfNode : public ASTNode {
 	public:
-		std::vector<Node> children;
-		template <typename T>
-			requires std::derived_from<T, ASTNode>
-		void appendNode(T node) {
-			Node ptr = std::make_unique<T>(std::move(node));
-			children.push_back(std::move(ptr));
+		Node condition;
+		Node body;
+		IfNode(Node cond, Node bod) : condition(std::move(cond)), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "If Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (condition) condition->print(os, chP, body == nullptr);
+			if (body) body->print(os, chP, true);
 		}
-		void appendNode(Node node) {
-			children.push_back(std::move(node));
+	};
+	class WhileNode : public ASTNode {
+	public:
+		Node condition;
+		Node body;
+		WhileNode(Node cond, Node bod) : condition(std::move(cond)), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "While Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (condition) condition->print(os, chP, body == nullptr);
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class ForNode : public ASTNode {
+	public:
+		Node initializer;
+		Node condition;
+		Node step;
+		Node body;
+		ForNode(Node init = nullptr, Node cond = nullptr, Node stp = nullptr, Node bod = nullptr) : initializer(std::move(init)), condition(std::move(cond)), step(std::move(stp)), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "For Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (initializer) initializer->print(os, chP, condition == nullptr && step == nullptr && body == nullptr);
+			if (condition) condition->print(os, chP, step == nullptr && body == nullptr);
+			if (step) step->print(os, chP, body == nullptr);
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class FunctionDeclarationNode : public ASTNode {
+	public:
+		std::vector<std::string> modifiers;
+		std::string type;
+		std::string name;
+		std::vector<Node> args;
+		Node body;
+		FunctionDeclarationNode(std::vector<std::string> modf = {}, std::string t = "", std::string n = "", std::vector<Node> a = {}, Node bod = nullptr) : modifiers(modf), type(t), name(n), args(std::move(a)), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Function node: " << type << " " << name << '\n';
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			for (size_t i = 0; i < args.size(); i++) {
+				const auto& arg = args[i];
+				bool isLast = i + 1 == args.size();
+				if(arg) arg->print(os, chP, body == nullptr && isLast);
+			}
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class ModuleImportNode : public ASTNode {
+	public:
+		std::string modl;
+		std::string subfunction;
+		std::string alias;
+		ModuleImportNode(std::string mod, std::string func = "", std::string als = "") {
+			modl = mod;
+			subfunction = func;
+			if (als == "") {
+				alias = func;
+			}
+			else {
+				alias = als;
+			}
+		}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Module Import Node: ";
+			if (subfunction != "") {
+				if (alias != subfunction) {
+					os << alias << "(alias of " << subfunction << " : " << modl << ")\n";
+				}
+				else {
+					os << subfunction << " : " << modl << '\n';
+				}
+			}
+			else {
+				os << modl;
+			}
+		}
+	};
+	class ExitCodeNode : public ASTNode {
+	public:
+		std::string code;
+		ExitCodeNode(std::string cd) : code(cd) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Exit Code Node: " << code << "\n";
+		}
+	};
+	class StructNode : public ASTNode {
+	public:
+		std::string name;
+		Node body;
+		StructNode(std::string nm, Node bod) : name(nm), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Structure Node: " << name << "\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class ReturnNode : public ASTNode {
+	public:
+		Node value;
+		ReturnNode(Node v) : value(std::move(v)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Return Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (value) value->print(os, chP, true);
+		}
+	};
+	class EnumNode : public ASTNode {
+	public:
+		std::string name;
+		Node body;
+		EnumNode(std::string nm, Node bod) : name(nm), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Enum Node: " << name << "\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class NamespaceNode : public ASTNode {
+	public:
+		std::string name;
+		Node body;
+		NamespaceNode(std::string nm, Node bod) : name(nm), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Namespace Node: " << name << "\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (body) body->print(os, chP, true);
 		}
 	};
 	class XAPI Parser {
@@ -162,10 +312,21 @@ namespace XPC {
 		explicit Parser(Lexer L) : stream(std::move(L)) {}
 		Node ParseNud();
 		Node ParseExpression(int minbp = 0);
-		Node ParseDeclaration();
+		Node ParseDeclaration(bool fromFunction);
+		Node ParseIf();
+		Node ParseWhile();
+		Node ParseFor();
+		Node ParseFuncDecl(std::vector<std::string> mods);
+		Node ParseDirective();
+		Node ParseImport();
+		Node ParseExitCode();
+		Node ParseStruct();
+		Node ParseReturn();
+		Node ParseEnum();
+		Node ParseNamespace();
+		Node Parse(bool close = false, bool fromCommaSeparatedBlock = false);
 	private:
 		int streamPtr = 0;
-		ProgramRootNode Root;
 		Lexer stream;
 		std::map<std::string, std::pair<int, int>> precedences = {
 			{ "->",{ 0, 1 } },
@@ -198,11 +359,13 @@ namespace XPC {
 			{ ".",{ 80, 81 } },
 		};
 		std::vector<std::string> typeTable;
+		std::vector<std::string> namespaceStack;
 		inline bool isWord(Token t);
 		inline bool isOpp(Token t);
 		inline bool isPrefix(Token op);
 		inline bool isSuffix(Token op);
 		int prefixPrecedence(Token tok);
+		int suffixPrecedence(Token tok);
 		inline std::pair<int, int> precedence(Token op) {
 			if (precedences.contains(op.val)) {
 				return precedences.at(op.val);
