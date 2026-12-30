@@ -68,7 +68,7 @@ namespace XPC {
 		TokT type;
 		LeafNode(Token tok) : type(tok.type), value(tok.val) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << "Leaf Node: " << value << '\n';
+			os << prf << (isLast ? "└──" : "├──") << "Leaf Node" << (value == "" ? " " : ": ") << value << '\n';
 		}
 	};
 	class BinaryOppNode : public ASTNode {
@@ -153,15 +153,16 @@ namespace XPC {
 	};
 	class DeclarationNode : public ASTNode {
 	public:
-		std::string type;
+		Node type;
 		std::string name;
 		std::vector<std::string> modifiers;
 		bool vardic;
 		Node val;
-		DeclarationNode(std::string t, std::string n, Node v, std::vector<std::string> modf = {}, bool vd = false) : type(t), name(n), val(std::move(v)), modifiers(modf), vardic(vd) {}
+		DeclarationNode(Node t, std::string n, Node v, std::vector<std::string> modf = {}, bool vd = false) : type(std::move(t)), name(n), val(std::move(v)), modifiers(modf), vardic(vd) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << (vardic ? "Variadic " : "") << "Declaration Node: " << type << ' ' << name << '\n';
+			os << prf << (isLast ? "└──" : "├──") << (vardic ? "Variadic " : "") << "Declaration Node: " << name << '\n';
 			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (type) type->print(os, chP, val == nullptr);
 			if (val) val->print(os, chP, true);
 		}
 	};
@@ -208,14 +209,15 @@ namespace XPC {
 	class FunctionDeclarationNode : public ASTNode {
 	public:
 		std::vector<std::string> modifiers;
-		std::string type;
+		Node type;
 		std::string name;
 		std::vector<Node> args;
 		Node body;
-		FunctionDeclarationNode(std::vector<std::string> modf = {}, std::string t = "", std::string n = "", std::vector<Node> a = {}, Node bod = nullptr) : modifiers(modf), type(t), name(n), args(std::move(a)), body(std::move(bod)) {}
+		FunctionDeclarationNode(std::vector<std::string> modf = {}, Node t = nullptr, std::string n = "", std::vector<Node> a = {}, Node bod = nullptr) : modifiers(modf), type(std::move(t)), name(n), args(std::move(a)), body(std::move(bod)) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << "Function node: " << type << " " << name << '\n';
+			os << prf << (isLast ? "└──" : "├──") << "Function node: " << " " << name << '\n';
 			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (type) type->print(os, chP, args.size() == 0 && !body);
 			for (size_t i = 0; i < args.size(); i++) {
 				const auto& arg = args[i];
 				bool isLast = i + 1 == args.size();
@@ -250,7 +252,7 @@ namespace XPC {
 				}
 			}
 			else {
-				os << modl;
+				os << modl << "\n";
 			}
 		}
 	};
@@ -324,6 +326,7 @@ namespace XPC {
 		Node ParseReturn();
 		Node ParseEnum();
 		Node ParseNamespace();
+		Node ParseType();
 		Node Parse(bool close = false, bool fromCommaSeparatedBlock = false);
 	private:
 		int streamPtr = 0;
@@ -355,8 +358,8 @@ namespace XPC {
 			{ "!",{ -1, 70 } },{ "~",{ -1, 70 } },
 			{ "$",{ -1, 70 } },{ "?",{ -1, 70 } },
 			{ "++",{ 70, -1 } },{ "--",{ 70, -1 } },
-
-			{ ".",{ 80, 81 } },
+			{ "=>",{ 80, 81 } },
+			{ ".",{ 100, 101 } },
 		};
 		std::vector<std::string> typeTable;
 		std::vector<std::string> namespaceStack;
@@ -364,6 +367,7 @@ namespace XPC {
 		inline bool isOpp(Token t);
 		inline bool isPrefix(Token op);
 		inline bool isSuffix(Token op);
+		bool isType();
 		int prefixPrecedence(Token tok);
 		int suffixPrecedence(Token tok);
 		inline std::pair<int, int> precedence(Token op) {
@@ -374,13 +378,20 @@ namespace XPC {
 				return { 0,0 };
 			}
 		}
-		Token next() {
+		inline Token next() {
 			if (streamPtr >= stream.Tokens.size()) return Token(EndOfFile);
 			return stream.Tokens[streamPtr++];
 		}
-		Token peek(int s = 1) {
+		inline Token prev() {
+			if (streamPtr <= 0) return Token(EndOfFile);
+			return stream.Tokens[streamPtr--];
+		}
+		inline Token peek(int s = 1) {
 			if (streamPtr + s >= stream.Tokens.size()) return Token(EndOfFile);
 			return stream.Tokens[streamPtr + s];
+		}
+		inline Token current() {
+			return stream.Tokens[streamPtr];
 		}
 	};
 }

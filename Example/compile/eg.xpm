@@ -1,32 +1,18 @@
-@import {System.Log} from {System.IO} as {print};
-
-enum Severity {
-	Trace,
-	Info,
-	Warn,
-	Error
-}
-
-struct Counter {
-	int value;
-
-	func int add = (int amount) -> {
-		value += amount;
-		return value;
-	};
-}
-
-func int main = () -> {
-	int counter;
-	int total = counter.add(3);
-
-	for (int i = 0; i < 3; i++) {
-		total += i;
+namespace Utils {
+	struct DataHolder {
+		ui64 data;
+		func ui8 setData8 = (ui64 ptr, ui8 dt) -> {
+			data = ptr;
+			?data = dt;
+			return ?data;
+		}
+		func ui8 getData8 = () -> {
+			return ?data;
+		}
 	}
-
-	if (total > 0) {
-		print("Total:", total);
-	}
-
+}
+func main = () -> {
+	Utils.DataHolder data;
+	data=>setData8(0x1000, 10);
 	@exit 0
 }

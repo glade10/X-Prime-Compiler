@@ -32,6 +32,69 @@ namespace XPC {
 	inline bool Parser::isSuffix(Token T) {
 		return precedence(T).second == -1;
 	}
+	bool Parser::isType() {
+		int initialStreamPtr = streamPtr;
+		//Get first token and check if it's a type on its own
+		Token curr = current();
+		if (curr.type == Keyword || curr.type == Modifier) return true;
+		if (curr.type != Identifier) return false;
+		if (peek().type == Identifier) return true;
+		while (true) {
+			curr = current();
+			//Get next token
+			next();
+			curr = current();
+			//Check if token is not equal to "." (the string of identifiers ended). If it did, check if the token is an identifier.
+			if (curr.val != ".") {
+				if (curr.type == Identifier) {
+					streamPtr = initialStreamPtr;
+					return true;
+				}
+				else {
+					streamPtr = initialStreamPtr;
+					return false;
+				}
+			}
+			// curr is ".". Consume the "."
+			next();
+			curr = current();
+			if (curr.type != Identifier) {
+				std::cout << "Expected identifier after '.'' at" << curr.line << ':' << curr.col << '\n';
+				streamPtr = initialStreamPtr;
+				return false;
+			}
+		}
+		streamPtr = initialStreamPtr;
+	}
+	Node Parser::ParseType() {
+		Token curr = current();
+		if (curr.type == Keyword) {
+			next();
+			return std::make_unique<LeafNode>(curr);
+		}
+		if (curr.type != Identifier) {
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected identifier\n";
+			return nullptr;
+		}
+		Node lhs = std::make_unique<LeafNode>(curr);
+		next();
+		while (true) {
+			Token opTok = current();
+			if (opTok.val != ".") {
+				prev();
+				break;
+			}
+			next();
+			curr = next();
+			if (curr.type != Identifier) {
+				std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected identifier\n";
+				return nullptr;
+			}
+			lhs = std::make_unique<BinaryOppNode>(".", std::move(lhs), std::make_unique<LeafNode>(curr));
+		}
+		next();
+		return lhs;
+	}
 	Node Parser::ParseNud() {
 		Token opTok = next();
 		if (isPrefix(opTok)) {
@@ -40,7 +103,7 @@ namespace XPC {
 			return std::make_unique<UnaryOppNode>(opTok.val, std::move(opperand));
 		}
 		if (isWord(opTok)) {
-			Token nextTok = peek(0);
+			Token nextTok = current();
 			Node word = std::make_unique<LeafNode>(opTok);
 			if (isSuffix(nextTok)) {
 				next();
@@ -50,7 +113,7 @@ namespace XPC {
 		}
 		if (opTok.val == "(") {
 			Node expr = ParseExpression();
-			Token t = peek(0);
+			Token t = current();
 			if (t.val != ")") {
 				std::cout << "Can not have " << t.val << " in parentheses. " << t.line << ':' << t.col;
 				return nullptr;
@@ -58,48 +121,51 @@ namespace XPC {
 			next();
 			return expr;
 		}
-		std::cout << "Unexpected Token: " << opTok << '\n';
+		std::cout << "Unexpected token " << opTok.val << " is not a valid nud. " << opTok.line << ':' << opTok.val << '\n';
 		return nullptr;
 	}
 	Node Parser::ParseExpression(int minbp) {
 		Node lhs = ParseNud();
 		if (!lhs) return nullptr;
 		while (true) {
-			Token opTok = peek(0);
+			Token opTok = current();
 
 			if (opTok.val == "[") {
+				if (90 < minbp) break;
 				next();
 				Node idx = ParseExpression(0);
 				if (!idx) return nullptr;
-				Token curr = peek(0);
+				Token curr = current();
 				if (curr.val != "]") {
-					std::cout << "Unexpected token " << curr.val << "at " << curr.line << ':' << curr.col << '\n';
+					std::cout << "Unexpected token '" << curr.val << "at " << curr.line << ':' << curr.col << ". Expected ']'\n";
 					return nullptr;
 				}
 				next();
 				lhs = std::make_unique<IndexNode>(std::move(lhs), std::move(idx));
+				continue;
 			}
 			if (opTok.val == "(") {
+				if (80 < minbp) break;
 				next();
 				std::vector<Node> args;
-				bool isArgs = peek(0).val != ")";
+				bool isArgs = current().val != ")";
 				if (isArgs) {
 					while (true) {
 						Node arg = ParseExpression(0);
 						if (!arg) return nullptr;
-						Token curr = peek(0);
+						Token curr = current();
 						args.push_back(std::move(arg));
 						if (curr.val == ")") {
 							break;
 						}
 						if (curr.val != ",") {
-							std::cout << "Unexpected token " << curr.val << "at " << curr.line << ':' << curr.col << '\n';
+							std::cout << "Unexpected token '" << curr.val << "at " << curr.line << ':' << curr.col << ". Expected ','\n";
 							return nullptr;
 						}
 						next();
 					}
 				}
-				Token curr = peek(0);
+				Token curr = current();
 				if (curr.val != ")") {
 					std::cout << "Expected ')'; got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 					return nullptr;
@@ -111,7 +177,7 @@ namespace XPC {
 
 			if (opTok.type != Operator) {
 				if (isWord(opTok)) {
-					std::cout << "Unexpected word " << opTok.val << " at " << opTok.line << ':' << opTok.col << '\n';
+					std::cout << "Unexpected word '" << opTok.val << "' at " << opTok.line << ':' << opTok.col << '\n';
 					return nullptr;
 				}
 				break;
@@ -131,7 +197,7 @@ namespace XPC {
 		std::vector<std::string> mods;
 		Token curr;
 		while (true) {
-			curr = peek(0);
+			curr = current();
 			if (curr.type == Modifier) {
 				mods.push_back(curr.val);
 			}
@@ -140,19 +206,20 @@ namespace XPC {
 			}
 			next();
 		}
-		curr = peek(0);
+		curr = current();
 		if (curr.type != Keyword && curr.type != Identifier) {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << '\n';
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
-		std::string type = curr.val;
-		if (type == "func") {
+		std::string typeName = curr.val;
+		if (typeName == "func") {
 			return ParseFuncDecl(mods);
 		}
-		next();
+		Node type = ParseType();
+		if (!type) return nullptr;
 		std::string name;
 		bool vardic = false;
-		curr = peek(0);
+		curr = current();
 		if (curr.val == "...") {
 			vardic = true;
 			next();
@@ -161,32 +228,33 @@ namespace XPC {
 		else {
 			name = next().val;
 		}
-		if (peek(0).val == "=") {
+		if (current().val == "=") {
 			next();
 		}
-		else if (peek(0).type == Semi || (fromFunction && (peek(0).val == "," || peek(0).val == ")"))) {
-			return std::make_unique<DeclarationNode>(type, name, nullptr, mods, vardic);
+		else if (current().type == Semi || (fromFunction && (current().val == "," || current().val == ")"))) {
+			return std::make_unique<DeclarationNode>(std::move(type), name, nullptr, mods, vardic);
 		}
 		else {
 			std::cout << "Expected '=' or ';'. " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		Node val = ParseExpression();
-		curr = peek(0);
-		if (curr.type != Semi && !(fromFunction && (peek(0).val == "," || peek(0).val == ")"))) {
+		curr = current();
+		if (curr.type != Semi && !(fromFunction && (current().val == "," || current().val == ")"))) {
 			if (curr.type == EndOfFile) {
 				std::cout << "Unexpected end of file\n";
-			} else{
-				std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << '\n';
+			}
+			else {
+				std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << '\n';
 			}
 			return nullptr;
 		}
-		return std::make_unique<DeclarationNode>(type, name, std::move(val), mods, vardic);
+		return std::make_unique<DeclarationNode>(std::move(type), name, std::move(val), mods, vardic);
 	}
 	Node Parser::ParseIf() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "if") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'if'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'if'\n";
 			return nullptr;
 		}
 		next();
@@ -197,7 +265,7 @@ namespace XPC {
 		}
 		Node condition = ParseExpression();
 		if (!condition) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != ")") {
 			std::cout << "Expected ')'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
@@ -209,7 +277,7 @@ namespace XPC {
 			return nullptr;
 		}
 		Node body = Parse(true);
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			std::cout << "Expected '}'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
@@ -217,9 +285,9 @@ namespace XPC {
 		return std::make_unique<IfNode>(std::move(condition), std::move(body));
 	}
 	Node Parser::ParseWhile() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "while") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'while'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'while'\n";
 			return nullptr;
 		}
 		next();
@@ -230,7 +298,7 @@ namespace XPC {
 		}
 		Node condition = ParseExpression();
 		if (!condition) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != ")") {
 			std::cout << "Expected ')'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
@@ -242,7 +310,7 @@ namespace XPC {
 			return nullptr;
 		}
 		Node body = Parse(true);
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			std::cout << "Expected '}'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
@@ -250,13 +318,13 @@ namespace XPC {
 		return std::make_unique<WhileNode>(std::move(condition), std::move(body));
 	}
 	Node Parser::ParseFor() {
-		Token curr = peek(0);
+		Token curr = current();
 		Node init;
 		Node cond;
 		Node step;
 		Node body;
 		if (curr.val != "for") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'for'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'for'\n";
 			return nullptr;
 
 		}
@@ -267,7 +335,7 @@ namespace XPC {
 			return nullptr;
 		}
 
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
 			init = nullptr;
 		}
@@ -277,39 +345,39 @@ namespace XPC {
 		else {
 			init = ParseExpression();
 		}
-		if (peek(0).type != Semi) {
+		if (current().type != Semi) {
 			std::cout << "Expected ';'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
 
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
 			cond = nullptr;
 		}
 		else {
 			cond = ParseExpression();
 		}
-		if (peek(0).type != Semi) {
+		if (current().type != Semi) {
 			std::cout << "Expected ';'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
 
-		curr = peek(0);
+		curr = current();
 		if (curr.val == ")") {
 			step = nullptr;
 		}
 		else {
 			step = ParseExpression();
 		}
-		if (peek(0).val != ")") {
+		if (current().val != ")") {
 			std::cout << "Expected ';'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
 
-		if (peek(0).type == Semi) {
+		if (current().type == Semi) {
 			return std::make_unique<ForNode>(std::move(init), std::move(cond), std::move(step));
 		}
 		else {
@@ -319,41 +387,48 @@ namespace XPC {
 		}
 	}
 	Node Parser::ParseFuncDecl(std::vector<std::string> mods = {}) {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "func") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'func'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'func'\n";
 			return nullptr;
 		}
 		next();
-		std::string type;
+		Node type;
 		std::string name;
-		if (peek(0).type == Keyword) {
-			type = next().val;
+		curr = current();
+		Token pk2 = peek();
+		if (curr.type == Keyword) {
+			type = std::make_unique<LeafNode>(next());
 			name = next().val;
 		}
-		else {
-			type = "none";
+		else if (curr.type == Identifier && (pk2.type == Identifier || pk2.val == ".")) {
+			type = ParseType();
 			name = next().val;
+		}
+		else if (curr.type == Identifier) {
+			name = curr.val;
+			type = nullptr;
+			next();
 		}
 		curr = next();
 		if (curr.type == Semi) {
-			return std::make_unique<FunctionDeclarationNode>(mods, type, name, std::vector<Node>{}, nullptr);
+			return std::make_unique<FunctionDeclarationNode>(mods, std::move(type), name, std::vector<Node>{}, nullptr);
 		}
 		if (curr.val != "=") {
 			std::cout << "Expected '='; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "(") {
 			std::cout << "Expected '('; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
-		bool isArgs = peek(0).val != ")";
+		bool isArgs = current().val != ")";
 		std::vector<Node> args;
 		while (isArgs) {
 			Node arg = ParseDeclaration(true);
-			curr = peek(0);
+			curr = current();
 			if (!arg) return nullptr;
 			args.push_back(std::move(arg));
 			if (curr.val == ")") break;
@@ -364,16 +439,16 @@ namespace XPC {
 			next();
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
-			return std::make_unique<FunctionDeclarationNode>(mods, type, name, std::move(args), nullptr);
+			return std::make_unique<FunctionDeclarationNode>(mods, std::move(type), name, std::move(args), nullptr);
 		}
 		if (curr.val != "->") {
 			std::cout << "Expected '->'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "{") {
 			std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
@@ -381,49 +456,49 @@ namespace XPC {
 		next();
 		Node body = Parse(true);
 		if (!body) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 				return nullptr;
 			}
 		}
 		next();
 		if (curr.type == Semi) next();
-		return std::make_unique <FunctionDeclarationNode>(mods, type, name, std::move(args), std::move(body));
+		return std::make_unique <FunctionDeclarationNode>(mods, std::move(type), name, std::move(args), std::move(body));
 	}
 	Node Parser::ParseImport() {
 		std::string mod;
 		std::string func;
 		std::string als;
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "@import") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected '@import'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected '@import'\n";
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "{") {
 			std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		std::string fieldA;
 		while (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 				return nullptr;
 			}
 			if (curr.type != Identifier && curr.val != ".") {
-				std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
+				std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
 				return nullptr;
 			}
 			fieldA += curr.val;
 			next();
-			curr = peek(0);
+			curr = current();
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
 			next();
 			mod = fieldA;
@@ -435,7 +510,7 @@ namespace XPC {
 			return nullptr;
 		}
 		if (curr.val != "from") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'from'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'from'\n";
 			return nullptr;
 		}
 		next();
@@ -445,7 +520,7 @@ namespace XPC {
 			return nullptr;
 		}
 		std::string fieldB;
-		curr = peek(0);
+		curr = current();
 		if (curr.type == String) {
 			fieldB = curr.val;
 			next();
@@ -453,53 +528,53 @@ namespace XPC {
 		else {
 			while (curr.val != "}") {
 				if (curr.type == EndOfFile) {
-					std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+					std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 					return nullptr;
 				}
 				if (curr.type != Identifier && curr.val != ".") {
-					std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
+					std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
 					return nullptr;
 				}
 				fieldB += curr.val;
 				next();
-				curr = peek(0);
+				curr = current();
 			}
 		}
 		mod = fieldB;
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
 			next();
 			return std::make_unique<ModuleImportNode>(mod, func);
 		}
 		if (curr.val != "as") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'as'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'as'\n";
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "{") {
 			std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		std::string fieldC;
 		while (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 				return nullptr;
 			}
 			if (curr.type != Identifier && curr.val != ".") {
-				std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
+				std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Modules can only contain identifiers and '.'\n";
 				return nullptr;
 			}
 			fieldC += curr.val;
 			next();
-			curr = peek(0);
+			curr = current();
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type == Semi) {
 			next();
 			als = fieldC;
@@ -509,35 +584,35 @@ namespace XPC {
 		return nullptr;
 	}
 	Node Parser::ParseExitCode() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "@exit") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected '@exit'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected '@exit'\n";
 			return nullptr;
 		}
 		next();
 		curr = next();
 		if (curr.type != Identifier && curr.type != Number) {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected identifier or number\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected identifier or number\n";
 			return nullptr;
 		}
 		return std::make_unique<ExitCodeNode>(curr.val);
 	}
 	Node Parser::ParseDirective() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val == "@import") return ParseImport();
 		if (curr.val == "@exit") return ParseExitCode();
 		return nullptr;
 	}
 	Node Parser::ParseStruct() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "struct") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'struct'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'struct'\n";
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type != Identifier) {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Struct names can only be identifiers\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Struct names can only be identifiers\n";
 			return nullptr;
 		}
 		std::string name = curr.val;
@@ -552,10 +627,10 @@ namespace XPC {
 		}
 		Node body = Parse(true);
 		if (!body) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 			}
 			else {
 				std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
@@ -567,15 +642,15 @@ namespace XPC {
 		return std::make_unique<StructNode>(name, std::move(body));
 	}
 	Node Parser::ParseReturn() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "return") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'return'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'return'\n";
 			return nullptr;
 		}
 		next();
 		Node value = ParseExpression();
 		if (!value) return nullptr;
-		if (peek(0).type != Semi) {
+		if (current().type != Semi) {
 			std::cout << "Expected ';'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
 			return nullptr;
 		}
@@ -583,15 +658,15 @@ namespace XPC {
 		return std::make_unique<ReturnNode>(std::move(value));
 	}
 	Node Parser::ParseEnum() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "enum") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'enum'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'enum'\n";
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type != Identifier) {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Enum names can only be identifiers\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Enum names can only be identifiers\n";
 			return nullptr;
 		}
 		std::string name = curr.val;
@@ -606,10 +681,10 @@ namespace XPC {
 		}
 		Node body = Parse(true, true);
 		if (!body) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 			}
 			else {
 				std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
@@ -621,15 +696,15 @@ namespace XPC {
 		return std::make_unique<EnumNode>(name, std::move(body));
 	}
 	Node Parser::ParseNamespace() {
-		Token curr = peek(0);
+		Token curr = current();
 		if (curr.val != "namespace") {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Expected 'namespace'\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Expected 'namespace'\n";
 			return nullptr;
 		}
 		next();
-		curr = peek(0);
+		curr = current();
 		if (curr.type != Identifier) {
-			std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << ". Namespace names can only be identifiers\n";
+			std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << ". Namespace names can only be identifiers\n";
 			return nullptr;
 		}
 		std::string name = curr.val;
@@ -644,10 +719,10 @@ namespace XPC {
 		}
 		Node body = Parse(true);
 		if (!body) return nullptr;
-		curr = peek(0);
+		curr = current();
 		if (curr.val != "}") {
 			if (curr.type == EndOfFile) {
-				std::cout << "Unexpected end of file at " << curr.line << ':' << curr.col << '\n';
+				std::cout << "Unexpected end of file' at " << curr.line << ':' << curr.col << '\n';
 			}
 			else {
 				std::cout << "Expected '{'; Got " << curr.val << ". " << curr.line << ':' << curr.col << '\n';
@@ -660,7 +735,7 @@ namespace XPC {
 	Node Parser::Parse(bool close, bool fromCommaSeparatedBlock) {
 		ScopeNode Root;
 		while (true) {
-			Token curr = peek(0);
+			Token curr = current();
 			if (curr.type == Semi || (fromCommaSeparatedBlock && curr.val == ",")) {
 				next();
 				continue;
@@ -707,7 +782,7 @@ namespace XPC {
 				}
 				return std::make_unique<ScopeNode>(std::move(Root));
 			}
-			if (curr.type == Keyword || curr.type == Modifier) {
+			if (curr.type == Keyword || curr.type == Modifier || isType()) {
 				Node code = ParseDeclaration();
 				if (!code) return nullptr;
 				Root.appendNode(std::move(code));
@@ -735,15 +810,16 @@ namespace XPC {
 				next();
 				continue;
 			}
+			//std::cout << "Parsing Expression at " << curr.line << ':' << curr.col << '\n';
 			Node code = ParseExpression();
 			if (!code) return nullptr;
-			curr = peek(0);
+			curr = current();
 			if (curr.type != Semi && (!fromCommaSeparatedBlock || (curr.val != "," && curr.val != "}"))) {
 				if (curr.type == EndOfFile) {
 					std::cout << "Unexpected end of file\n";
 				}
 				else {
-					std::cout << "Unexpected token " << curr.val << " at " << curr.line << ':' << curr.col << '\n';
+					std::cout << "Unexpected token '" << curr.val << "' at " << curr.line << ':' << curr.col << '\n';
 				}
 				return nullptr;
 			}

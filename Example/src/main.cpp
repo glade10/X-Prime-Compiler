@@ -17,6 +17,10 @@ int main() {
 	XPC::Lexer l;
 	std::vector<XPC::Token> tok;
 	tok = l.Lex(content);
+	if (l.failed) {
+		std::cout << "Lexing failed\n";
+		return 0;
+	}
 	XPC::Parser p(l);
 	XPC::Node e = p.Parse();
 	if (e == nullptr) {

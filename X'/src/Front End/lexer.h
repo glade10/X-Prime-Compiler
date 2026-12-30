@@ -54,5 +54,6 @@ namespace XPC {
 		std::vector<Token> Tokens;
 		std::string input;
 		std::vector<Token> Lex(std::string code);
+		bool failed = false;
 	};
 }

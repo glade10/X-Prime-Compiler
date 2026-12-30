@@ -74,7 +74,8 @@ namespace XPC {
 			"&&=",
 			"||=",
 			":=",
-			"..."
+			"...",
+			"=>"
 		};
 		std::vector<std::string> Directives = {
 			"@import",
@@ -194,24 +195,92 @@ namespace XPC {
 					}
 				}
 				if (std::find(Keywords.begin(), Keywords.end(), txt) != Keywords.end()) {
-					Tokens.push_back(Token(Keyword, txt, line+1, col+1));
+					Tokens.push_back(Token(Keyword, txt, line+1, col+1 - txt.length()));
 				}
 				else if (std::find(ControlKeywords.begin(), ControlKeywords.end(), txt) != ControlKeywords.end()) {
-					Tokens.push_back(Token(Control, txt, line+1, col+1));
+					Tokens.push_back(Token(Control, txt, line+1, col+1 - txt.length()));
 				}
 				else if (std::find(Literals.begin(), Literals.end(), txt) != Literals.end()) {
-					Tokens.push_back(Token(Primitive, txt, line+1, col+1));
+					Tokens.push_back(Token(Primitive, txt, line+1, col+1 - txt.length()));
 				}
 				else if (std::find(Modifiers.begin(), Modifiers.end(), txt) != Modifiers.end()) {
-					Tokens.push_back(Token(Modifier, txt, line+1, col+1));
+					Tokens.push_back(Token(Modifier, txt, line+1, col+1 - txt.length()));
 				}
 				else {
-					Tokens.push_back(Token(Identifier, txt, line+1, col+1));
+					Tokens.push_back(Token(Identifier, txt, line+1, col+1 - txt.length()));
 				}
 				continue;
 			}
 
 			//Number Check
+			if (c == '0') {
+				pos++;
+				col++;
+				if (pos >= input.length()) {
+					Tokens.push_back(Token(Number, "0", line + 1, col));
+					break;
+				}
+				if (input[pos] == 'x') {
+					pos++;
+					col++;
+					if (pos >= input.length()) {
+						std::cerr << "Expected hexadecimal value after '0x'. Got end of file. " << line + 1 << col - 1 << '\n';
+						failed = true;
+						break;
+					}
+					std::string txt = "0x";
+					c = input[pos];
+					if (std::isalnum(c) && !std::isxdigit(c)) {
+						std::cerr << "Can only have 0-9, A-F in hexadecimal numbers. " << line + 1 << col - 1 << '\n';
+						failed = true;
+						continue;
+					}
+					while (std::isxdigit(c)) {
+						txt += c;
+						pos++;
+						col++;
+						if (pos >= input.length()) break;
+						c = input[pos];
+						if (std::isalnum(c) && !std::isxdigit(c)) {
+							std::cerr << "Can only have 0-9, A-F in hexadecimal numbers. " << line + 1 << ':' << col + 1 - txt.length() << '\n';
+							failed = true;
+							continue;
+						}
+					}
+					Tokens.push_back(Token(Number, txt, line + 1, col + 1 - txt.length()));
+					continue;
+				}
+				if (input[pos] == 'b') {
+					pos++;
+					col++;
+					if (pos >= input.length()) {
+						std::cerr << "Expected binary value after '0b'. Got end of file. " << line + 1 << ':' << col - 1 << '\n';
+						failed = true;
+						break;
+					}
+					std::string txt = "0b";
+					c = input[pos];
+					if (std::isalnum(c) && c != '0' && c != '1') {
+						std::cerr << "Can only have 0 or 1 in binary numbers. " << line + 1 << ':' << col - 1 << '\n';
+						failed = true;
+						continue;
+					}
+					while (c == '0' || c == '1') {
+						txt += c;
+						pos++;
+						col++;
+						if (pos >= input.length()) break;
+						c = input[pos];
+						if (std::isalnum(c) && c != '0' && c != '1') {
+							std::cerr << "Can only have 0 or 1 in binary numbers. " << line + 1 << ':' << col + 1 - txt.length() << '\n';
+							failed = true;
+							continue;
+						}
+					}
+					Tokens.push_back(Token(Number, txt, line + 1, col + 1 - txt.length()));
+					continue;
+				}
+			}
 			if (std::isdigit(c) || (c == '.' && std::isdigit(code[pos+1]))) {
 				std::string txt = "";
 				bool dpDetected = false;
@@ -235,10 +304,9 @@ namespace XPC {
 						break;
 					}
 				}
-				Tokens.push_back(Token(Number, txt, line+1, col+1));
+				Tokens.push_back(Token(Number, txt, line+1, col+1 - txt.length()));
 				continue;
 			}
-
 			//Operator check
 			{
 				bool shouldContinue = false;
@@ -247,7 +315,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, op.size(), op) == 0) {
-						Tokens.push_back(Token(Operator, op, line+1, col+1));
+						Tokens.push_back(Token(Operator, op, line+1, col+1 - op.length()));
 						pos += op.size();
 						col += op.size();
 						shouldContinue = true;
@@ -266,7 +334,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, del.size(), del) == 0) {
-						Tokens.push_back(Token(Delimiter, del, line+1, col+1));
+						Tokens.push_back(Token(Delimiter, del, line+1, col+1 - del.length()));
 						pos += del.size();
 						col += del.size();
 						shouldContinue = true;
@@ -284,7 +352,7 @@ namespace XPC {
 						continue;
 					}
 					if (input.compare(pos, dir.size(), dir) == 0) {
-						Tokens.push_back(Token(Directive, dir, line+1, col+1));
+						Tokens.push_back(Token(Directive, dir, line+1, col+1 - dir.length()));
 						pos += dir.size();
 						col += dir.size();
 						succeed = true;
@@ -295,7 +363,7 @@ namespace XPC {
 			}
 			//Semi check
 			if (c == ';') {
-				Tokens.push_back(Token(Semi, ";", line+1, col+1));
+				Tokens.push_back(Token(Semi, ";", line+1, col));
 				pos++;
 				col++;
 				continue;
@@ -307,12 +375,13 @@ namespace XPC {
 					off += 1;
 				}
 				if (pos + off < inps && input[pos+off] == '\'') {
-					Tokens.push_back(Token(Char, input.substr(pos, off + 1), line+1, col+1));
+					Tokens.push_back(Token(Char, input.substr(pos, off + 1), line+1, col - off));
 					pos += off + 1;
 					col += off + 1;
 				}
 				else {
 					std::cerr << "Char longer than 1 character, or unterminated. At " << line << ':' << col << ".\n";
+					failed = true;
 				}
 				continue;
 			}
@@ -326,6 +395,7 @@ namespace XPC {
 					col++;
 					if (pos >= inps) {
 						std::cerr << "Unterminated string at " << line << ':' << icol << '\n';
+						failed = true;
 						break;
 					}
 					c = input[pos];
@@ -336,6 +406,7 @@ namespace XPC {
 						col++;
 						if (pos >= inps) {
 							std::cerr << "Can't escape EOF.";
+							failed = true;
 							break;
 						}
 						c = input[pos];
@@ -343,7 +414,7 @@ namespace XPC {
 						continue;
 					}
 					if (c == '\"') {
-						Tokens.push_back(Token(String, str, line+1, col+1));
+						Tokens.push_back(Token(String, str, line+1, col+1 - str.length()));
 						pos++;
 						col++;
 						break;
@@ -351,7 +422,8 @@ namespace XPC {
 				}
 				continue;
 			}
-			std::cout << "Unidentified Character: " << c << '\n';
+			std::cerr << "Unidentified Character: " << c << '\n';
+			failed = true;
 			pos++;
 			col++;
 		}
