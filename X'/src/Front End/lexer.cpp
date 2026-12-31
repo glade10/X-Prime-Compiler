@@ -28,7 +28,8 @@ namespace XPC {
 			"struct",
 			"func",
 			"from",
-			"as"
+			"as",
+			"raw"
 		};
 		std::vector<std::string> Operators = {
 			"||",
@@ -114,12 +115,14 @@ namespace XPC {
 		std::vector Modifiers = {
 			"static",
 			"inline",
-			"const"
+			"const",
+			"pure",
+			"ptr"
 		};
 		int pos = 0;
 		int line = 0;
 		int col = 0;
-		const int inps = input.size();
+		const size_t inps = input.size();
 		std::sort(Keywords.begin(), Keywords.end(),
 			[](std::string_view a, std::string_view b) {
 				return a.size() > b.size();
@@ -213,7 +216,7 @@ namespace XPC {
 			}
 
 			//Number Check
-			if (c == '0') {
+			if (c == '0' && pos + 1 < inps && (input[pos + 1] == 'x' || input[pos + 1] == 'b')) {
 				pos++;
 				col++;
 				if (pos >= input.length()) {
@@ -281,10 +284,10 @@ namespace XPC {
 					continue;
 				}
 			}
-			if (std::isdigit(c) || (c == '.' && std::isdigit(code[pos+1]))) {
+			if (std::isdigit(c) || (c == '.' && pos + 1 < inps && std::isdigit(input[pos+1]))) {
 				std::string txt = "";
 				bool dpDetected = false;
-				while (std::isdigit(c)) {
+				while (std::isdigit(c) || c == '.') {
 					if (c == '.') {
 						if (dpDetected) {
 							std::cerr << "Unexpected '.' at " << line << ':' << col << '\n';

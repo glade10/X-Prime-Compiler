@@ -10,6 +10,17 @@
 #include <iostream>
 #include <algorithm>
 #define INTINF std::numeric_limits<int>::max()
+template <typename T>
+std::ostream& operator<<(std::ostream& os, std::vector<T> vec) {
+	for (size_t i = 0; i < vec.size(); i++) {
+		const auto& item = vec[i];
+		os << item;
+		if (i + 1 < vec.size()) {
+			os << " ";
+		}
+	}
+	return os;
+}
 namespace XPC {
 	class ASTNode;
 	typedef std::unique_ptr<ASTNode> Node;
@@ -160,9 +171,10 @@ namespace XPC {
 		Node val;
 		DeclarationNode(Node t, std::string n, Node v, std::vector<std::string> modf = {}, bool vd = false) : type(std::move(t)), name(n), val(std::move(v)), modifiers(modf), vardic(vd) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << (vardic ? "Variadic " : "") << "Declaration Node: " << name << '\n';
+			os << prf << (isLast ? "└──" : "├──") << (vardic ? "Variadic " : "") << "Declaration Node: " << modifiers
+				<< (modifiers.size() == 0 ? "" : " ") << name << '\n';
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (type) type->print(os, chP, val == nullptr);
+			if (type) type->print(os, chP, !val);
 			if (val) val->print(os, chP, true);
 		}
 	};
@@ -174,7 +186,7 @@ namespace XPC {
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
 			os << prf << (isLast ? "└──" : "├──") << "If Node\n";
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (condition) condition->print(os, chP, body == nullptr);
+			if (condition) condition->print(os, chP, !body);
 			if (body) body->print(os, chP, true);
 		}
 	};
@@ -186,7 +198,7 @@ namespace XPC {
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
 			os << prf << (isLast ? "└──" : "├──") << "While Node\n";
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (condition) condition->print(os, chP, body == nullptr);
+			if (condition) condition->print(os, chP, !body);
 			if (body) body->print(os, chP, true);
 		}
 	};
@@ -200,9 +212,9 @@ namespace XPC {
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
 			os << prf << (isLast ? "└──" : "├──") << "For Node\n";
 			std::string chP = prf + (isLast ? "\t" : "│\t");
-			if (initializer) initializer->print(os, chP, condition == nullptr && step == nullptr && body == nullptr);
-			if (condition) condition->print(os, chP, step == nullptr && body == nullptr);
-			if (step) step->print(os, chP, body == nullptr);
+			if (initializer) initializer->print(os, chP, !condition && !step );
+			if (condition) condition->print(os, chP, !step && !body);
+			if (step) step->print(os, chP, !body);
 			if (body) body->print(os, chP, true);
 		}
 	};
@@ -215,13 +227,14 @@ namespace XPC {
 		Node body;
 		FunctionDeclarationNode(std::vector<std::string> modf = {}, Node t = nullptr, std::string n = "", std::vector<Node> a = {}, Node bod = nullptr) : modifiers(modf), type(std::move(t)), name(n), args(std::move(a)), body(std::move(bod)) {}
 		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
-			os << prf << (isLast ? "└──" : "├──") << "Function node: " << " " << name << '\n';
+			os << prf << (isLast ? "└──" : "├──") << "Function node: "
+				<< (modifiers.size() == 0 ? "" : " ") << " " << name << '\n';
 			std::string chP = prf + (isLast ? "\t" : "│\t");
 			if (type) type->print(os, chP, args.size() == 0 && !body);
 			for (size_t i = 0; i < args.size(); i++) {
 				const auto& arg = args[i];
 				bool isLast = i + 1 == args.size();
-				if(arg) arg->print(os, chP, body == nullptr && isLast);
+				if(arg) arg->print(os, chP, !body && isLast);
 			}
 			if (body) body->print(os, chP, true);
 		}
@@ -307,6 +320,46 @@ namespace XPC {
 			if (body) body->print(os, chP, true);
 		}
 	};
+	class ArrayTypeNode : public ASTNode {
+	public:
+		Node type;
+		Node size;
+		ArrayTypeNode(Node t, Node s) : type(std::move(t)), size(std::move(s)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Array Type Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (type) type->print(os, chP, !size);
+			if (size) size->print(os, chP, true);
+		}
+	};
+	class ForEachNode : public ASTNode {
+	public:
+		Node variable;
+		Node array;
+		Node body;
+		ForEachNode(Node var = nullptr, Node arr = nullptr, Node bod = nullptr) : variable(std::move(var)), array(std::move(arr)), body(std::move(bod)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "For Each Node\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (variable) variable->print(os, chP, !array && !body);
+			if (array) array->print(os, chP, !body);
+			if (body) body->print(os, chP, true);
+		}
+	};
+	class CastNode : public ASTNode {
+	public:
+		std::vector<std::string> typeModifiers;
+		Node type;
+		Node val;
+		CastNode(std::vector<std::string> mods = {}, Node t = nullptr, Node v = nullptr) : typeModifiers(mods), type(std::move(t)), val(std::move(v)) {}
+		void print(std::ostream& os = std::cout, const std::string& prf = "", bool isLast = true) const override {
+			os << prf << (isLast ? "└──" : "├──") << "Cast Node: " << typeModifiers
+				<< (typeModifiers.size() == 0 ? "" : " ") << "\n";
+			std::string chP = prf + (isLast ? "\t" : "│\t");
+			if (type) type->print(os, chP, !val);
+			if (val) val->print(os, chP, true);
+		}
+	};
 	class XAPI Parser {
 	public:
 		Parser(const Parser&) = delete;
@@ -314,7 +367,7 @@ namespace XPC {
 		explicit Parser(Lexer L) : stream(std::move(L)) {}
 		Node ParseNud();
 		Node ParseExpression(int minbp = 0);
-		Node ParseDeclaration(bool fromFunction);
+		Node ParseDeclaration(bool fromFunction = false, bool forEach = false);
 		Node ParseIf();
 		Node ParseWhile();
 		Node ParseFor();
@@ -327,6 +380,7 @@ namespace XPC {
 		Node ParseEnum();
 		Node ParseNamespace();
 		Node ParseType();
+		Node ParseCast();
 		Node Parse(bool close = false, bool fromCommaSeparatedBlock = false);
 	private:
 		int streamPtr = 0;

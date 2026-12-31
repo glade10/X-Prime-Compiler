@@ -1,18 +1,23 @@
+ptr raw stack = 0x1000;
 namespace Utils {
 	struct DataHolder {
-		ui64 data;
-		func ui8 setData8 = (ui64 ptr, ui8 dt) -> {
-			data = ptr;
-			?data = dt;
-			return ?data;
+		func ui32 pushData = (ui32 data) -> {
+			ptr raw old = stack;
+			?cast(ptr ui32, old) = data;
+			stack += 4;
+			return ?cast(ptr ui32, old);
 		}
-		func ui8 getData8 = () -> {
-			return ?data;
+		func ui32 popData = () -> {
+			ptr raw old = stack;
+			stack -= 4;
+			return ?cast(ptr ui32, old);
 		}
 	}
 }
 func main = () -> {
-	Utils.DataHolder data;
-	data=>setData8(0x1000, 10);
+	Utils.DataHolder[] datas;
+	for (const auto data : datas) {
+		data=>pushData(10);
+	}
 	@exit 0
 }
